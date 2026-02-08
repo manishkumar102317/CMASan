@@ -370,6 +370,20 @@ struct ErrorInvalidPointerPair : ErrorBase {
   void Print();
 };
 
+
+struct ErrorLikelyVPTR : ErrorBase {
+  uptr addr;
+  uptr value;
+
+  ErrorLikelyVPTR() = default;  // (*)
+  ErrorLikelyVPTR(u32 tid, uptr addr, uptr value)
+      : ErrorBase(tid, 10, "likely-vptr"),
+        addr(addr),
+        value(value) {}
+  void Print();
+};
+
+
 struct ErrorGeneric : ErrorBase {
   AddressDescription addr_description;
   uptr pc, bp, sp;

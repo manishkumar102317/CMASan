@@ -381,6 +381,13 @@ void ErrorInvalidPointerPair::Print() {
   ReportErrorSummary(scariness.GetDescription(), &stack);
 }
 
+void ErrorLikelyVPTR::Print() {
+  Decorator d;
+  Printf("%s", d.Warning());
+  Report("Warning: This is likely a VPTR or Function Pointer: %p: %p\n", addr, value);
+}
+
+
 static bool AdjacentShadowValuesAreFullyPoisoned(u8 *s) {
   return s[-1] > 127 && s[1] > 127;
 }

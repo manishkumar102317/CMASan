@@ -80,6 +80,35 @@ static void PrintZoneForPointer(uptr ptr, uptr zone_ptr,
   }
 }
 
+// Callback for dl_iterate_phdr
+static int IsVptrCallback(struct dl_phdr_info *info, size_t size, void *data) {
+  VptrCheckContext *ctx = (VptrCheckContext *)data;
+  
+  // Iterate over segments (headers) of this shared object
+  for (int i = 0; i < info->dlpi_phnum; i++) {
+      const ElfW(Phdr) *phdr = &info->dlpi_phdr[i];
+      
+      // We are looking for LOAD segments
+      // This is typically where .rodata (and vtables) live.
+      if (phdr->p_type == PT_LOAD) {
+          uptr start = info->dlpi_addr + phdr->p_vaddr;
+          uptr end = start + phdr->p_memsz;
+          
+          if (ctx->candidate >= start && ctx->candidate < end) {
+              ctx->found = true;
+              return 1; // Stop iteration
+          }
+      }
+  }
+  return 0;
+}
+
+bool IsLikelyVptr(uptr value) {
+  VptrCheckContext ctx = {value, false};
+  dl_iterate_phdr(IsVptrCallback, &ctx);
+  return ctx.found;
+}
+
 // ---------------------- Address Descriptions ------------------- {{{1
 
 bool ParseFrameDescription(const char *frame_descr,
@@ -225,6 +254,7 @@ void ReportDoubleFree(uptr addr, BufferedStackTrace *free_stack) {
 #endif
   ScopedInErrorReport in_report;
   ErrorDoubleFree error(GetCurrentTidOrInvalid(), free_stack, addr);
+  ReportLikelyVPTR(addr, IsLikelyVptr(*(uptr*)addr));
   in_report.ReportError(error);
 }
 
@@ -490,7 +520,17 @@ void ReportGenericError(uptr pc, uptr bp, uptr sp, uptr addr, bool is_write,
   ScopedInErrorReport in_report(fatal);
   ErrorGeneric error(GetCurrentTidOrInvalid(), pc, bp, sp, addr, is_write,
                      access_size);
+  ReportLikelyVPTR(addr, IsLikelyVptr(*(uptr*)addr));
   in_report.ReportError(error);
+}
+
+void ReportLikelyVPTR(uptr addr, bool looks_like_vptr) {
+  #ifndef DISABLE_CMASAN
+  if(looks_like_vptr) {
+    ErrorLikelyVPTR error(GetCurrentTidOrInvalid(), addr, *(uptr*)addr);
+    error.Print();
+  }
+  #endif
 }
 
 }  // namespace __asan

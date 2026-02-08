@@ -17,6 +17,9 @@
 #include "asan_allocator.h"
 #include "asan_internal.h"
 #include "asan_thread.h"
+#include <link.h>
+#include <elf.h>
+#include <stddef.h>
 
 namespace __asan {
 
@@ -26,6 +29,11 @@ struct StackVarDescr {
   const char *name_pos;
   uptr name_len;
   uptr line;
+};
+
+struct VptrCheckContext {
+    uptr candidate;
+    bool found;
 };
 
 // Returns the number of globals close to the provided address and copies
@@ -94,6 +102,7 @@ void ReportMacMzReallocUnknown(uptr addr, uptr zone_ptr,
 void ReportMacCfReallocUnknown(uptr addr, uptr zone_ptr,
                                const char *zone_name,
                                BufferedStackTrace *stack);
+void ReportLikelyVPTR(uptr addr, bool looks_like_vptr);
 
 }  // namespace __asan
 #endif  // ASAN_REPORT_H
